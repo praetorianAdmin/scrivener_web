@@ -16,7 +16,8 @@ class ThumbnailsPopover extends StatelessWidget {
       title: 'Document Pages',
       onClose: onClose,
       child: Obx(() {
-        if (controller.pdfDocuments.isEmpty) {
+        final isLoading = controller.isLoading.value;
+        if (isLoading || controller.pdfDocuments.isEmpty) {
           return const Center(child: CircularProgressIndicator());
         }
 

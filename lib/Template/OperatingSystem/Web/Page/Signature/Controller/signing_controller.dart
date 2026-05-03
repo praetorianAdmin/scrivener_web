@@ -16,15 +16,13 @@ import '../Widget/success_modal.dart';
 import '../Provider/document_provider.dart';
 import '../../../../../Utils/Constant/app_config.dart';
 import '../Service/pdf_service.dart';
+import 'base_web_document_controller.dart';
 
-class SigningController extends GetxController {
+class SigningController extends BaseWebDocumentController {
   final Rxn<SignatureRequestModel> session = Rxn<SignatureRequestModel>();
-  final RxBool isLoading = true.obs;
-  final RxString error = ''.obs;
   final RxBool isLinkExpired = false.obs;
   final RxBool isLinkResent = false.obs;
   final RxString token = ''.obs;
-  final RxString activePopover = ''.obs;
   final RxList<SignatureFieldModel> fields = <SignatureFieldModel>[].obs;
   final RxnString activeFieldId = RxnString();
   final RxList<int> searchResults = <int>[].obs;
@@ -40,16 +38,9 @@ class SigningController extends GetxController {
   );
   final RxDouble guidanceTabTop = 100.0.obs;
   final RxDouble guidanceTabLeft = 0.0.obs;
-  final GlobalKey documentAreaKey = GlobalKey(debugLabel: 'documentArea');
-  final RxDouble zoomLevel = 1.0.obs;
-  final TransformationController transformationController =
-      TransformationController();
 
   late DocumentProvider _documentProvider;
   late PdfService _pdfService;
-  final List<PdfDocument> pdfDocuments = [];
-  final List<PdfController> pdfControllers = [];
-  final ScrollController scrollController = ScrollController();
 
   @override
   void onInit() {
@@ -161,19 +152,11 @@ class SigningController extends GetxController {
     }
   }
 
-  void togglePopover(String popoverName) {
-    if (activePopover.value == popoverName) {
-      activePopover.value = '';
-    } else {
-      activePopover.value = popoverName;
-    }
-  }
 
   void onFieldTap(SignatureFieldModel field) {
     hasStarted.value = true;
     switch (field.type) {
       case SignatureFieldType.signature:
-      case SignatureFieldType.initials:
         if (field.value != null) {
           if (Get.width > 900) {
             activeFieldActionFieldId.value = field.fieldId;
@@ -248,20 +231,12 @@ class SigningController extends GetxController {
 
   void openSigningModal(SignatureFieldModel field) {
     final name = currentSigner?.signerName ?? '';
-    final initials = name.isNotEmpty
-        ? name
-              .trim()
-              .split(RegExp(r'\s+'))
-              .map((e) => e.isNotEmpty ? e[0].toUpperCase() : '')
-              .join()
-        : '';
 
     Get.dialog(
       AdoptAndSignModal(
         initialName: name,
-        initialInitials: initials,
         fieldType: field.type,
-        onAdopt: (Uint8List? signature, name, initials) {
+        onAdopt: (Uint8List? signature, name) {
           _applySignature(field, signature);
           Get.back();
         },
@@ -454,43 +429,7 @@ class SigningController extends GetxController {
     _alignTabToKey(key);
   }
 
-  void jumpToPage(int pageNumber) {
-    if (scrollController.hasClients) {
-      // pageNumber from sidebar is 1-indexed
-      const double estimatedPageHeight = 1050.0;
-      final double targetOffset = (pageNumber - 1) * estimatedPageHeight;
-      scrollController.animateTo(
-        targetOffset.clamp(0.0, scrollController.position.maxScrollExtent),
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
-      );
-    }
-  }
 
-  void zoomIn() {
-    final double nextZoom = (zoomLevel.value + 0.25).clamp(1.0, 3.0);
-    _updateZoom(nextZoom);
-  }
-
-  void zoomOut() {
-    final double nextZoom = (zoomLevel.value - 0.25).clamp(1.0, 3.0);
-    _updateZoom(nextZoom);
-  }
-
-  void _updateZoom(double value) {
-    zoomLevel.value = value;
-    transformationController.value = Matrix4.identity()
-      ..scaleByDouble(value, value, value, 1.0);
-  }
-
-  void onInteractionUpdate(ScaleUpdateDetails details) {
-    // Sync internal zoomLevel with InteractiveViewer state
-    final double currentScale = transformationController.value
-        .getMaxScaleOnAxis();
-    if ((currentScale - zoomLevel.value).abs() > 0.01) {
-      zoomLevel.value = currentScale;
-    }
-  }
 
   Future<void> finishSigning() async {
     if (fields.any((f) => f.value == null)) {
@@ -512,7 +451,13 @@ class SigningController extends GetxController {
           .map(
             (f) => {
               'fieldId': f.fieldId,
-              'value': f.value is Uint8List ? base64Encode(f.value) : f.value,
+              'value': f.value is Uint8List
+                  ? (() {
+                      final bytes = f.value as Uint8List;
+                      final str = utf8.decode(bytes, allowMalformed: true);
+                      return str.startsWith('[PATH]') ? str : base64Encode(bytes);
+                    })()
+                  : f.value,
               'type': f.type.name,
               'documentId': f.documentId,
               'page': f.page,

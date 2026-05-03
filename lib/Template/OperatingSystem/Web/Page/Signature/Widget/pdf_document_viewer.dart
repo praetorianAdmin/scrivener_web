@@ -4,13 +4,19 @@ import 'package:get/get.dart';
 import 'package:pdfx/pdfx.dart';
 
 import '../../../../../Utils/Constant/colors.dart';
+import '../Controller/base_web_document_controller.dart';
 import '../Controller/signing_controller.dart';
 import 'signature_field_guest_overlay.dart';
 
 class PdfDocumentViewer extends StatelessWidget {
-  final SigningController controller;
+  final BaseWebDocumentController controller;
+  final bool readOnly;
 
-  const PdfDocumentViewer({super.key, required this.controller});
+  const PdfDocumentViewer({
+    super.key,
+    required this.controller,
+    this.readOnly = false,
+  });
 
   // Maps global index to (docIndex, isHeader, pageIndex)
   _IndexMap _mapGlobalIndex(int index) {
@@ -42,14 +48,19 @@ class PdfDocumentViewer extends StatelessWidget {
       total += 1; // Header
       total += doc.pagesCount;
     }
-    return total + 1; // +1 for Finish Button
+    return total + (readOnly ? 0 : 1); // +1 for Finish Button if not read-only
   }
 
   @override
   Widget build(BuildContext context) {
     final bool isDesktop = context.width > 900;
     return GestureDetector(
-      onTap: () => controller.activeFieldActionFieldId.value = null,
+      onTap: () {
+        if (controller is SigningController) {
+          (controller as SigningController).activeFieldActionFieldId.value =
+              null;
+        }
+      },
       child: InteractiveViewer(
         transformationController: controller.transformationController,
         onInteractionUpdate: controller.onInteractionUpdate,
@@ -64,19 +75,29 @@ class PdfDocumentViewer extends StatelessWidget {
           ),
           itemCount: _totalItemCount,
           itemBuilder: (context, index) {
-            if (index == _totalItemCount - 1) {
+            if (!readOnly && index == _totalItemCount - 1) {
               return _buildBottomFinishButton(context);
             }
 
             final map = _mapGlobalIndex(index);
             final doc = controller.pdfDocuments[map.docIndex];
-            final docMetadata =
-                controller.session.value?.documents[map.docIndex];
-            final docId = docMetadata?.documentId ?? 'doc_${map.docIndex}';
+
+            String? docName;
+            String? docId;
+
+            if (controller is SigningController) {
+              final sc = controller as SigningController;
+              final docMetadata = sc.session.value?.documents[map.docIndex];
+              docName = docMetadata?.documentName;
+              docId = docMetadata?.documentId;
+            } else {
+              docName = controller.documentName.value;
+              docId = 'doc_${map.docIndex}';
+            }
 
             if (map.isHeader) {
               return _DocumentHeader(
-                title: docMetadata?.documentName ?? 'Document',
+                title: docName ?? 'Document',
                 docIndex: map.docIndex + 1,
                 totalDocs: controller.pdfDocuments.length,
               );
@@ -84,9 +105,10 @@ class PdfDocumentViewer extends StatelessWidget {
 
             return _PdfPageWebWidget(
               document: doc,
-              documentId: docId,
+              documentId: docId ?? 'doc_${map.docIndex}',
               pageIndex: map.pageIndex + 1,
               controller: controller,
+              readOnly: readOnly,
             );
           },
         ),
@@ -95,18 +117,22 @@ class PdfDocumentViewer extends StatelessWidget {
   }
 
   Widget _buildBottomFinishButton(BuildContext context) {
+    if (controller is! SigningController) return const SizedBox.shrink();
+    final sc = controller as SigningController;
+
     return Obx(() {
+      // Guarantee GetX tracking
+      final int _ = sc.fields.length;
       final bool allDone =
-          controller.fields.isNotEmpty &&
-          controller.fields.every((f) => f.value != null);
+          sc.fields.isNotEmpty && sc.fields.every((f) => f.value != null);
       if (!allDone) return const SizedBox(height: 100);
 
       return Container(
         padding: const EdgeInsets.symmetric(vertical: 40),
         alignment: Alignment.topCenter,
         child: ElevatedButton(
-          key: controller.bottomFinishButtonKey,
-          onPressed: controller.finishSigning,
+          key: sc.bottomFinishButtonKey,
+          onPressed: sc.finishSigning,
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,
@@ -189,13 +215,15 @@ class _PdfPageWebWidget extends StatefulWidget {
   final PdfDocument document;
   final String documentId;
   final int pageIndex;
-  final SigningController controller;
+  final BaseWebDocumentController controller;
+  final bool readOnly;
 
   const _PdfPageWebWidget({
     required this.document,
     required this.documentId,
     required this.pageIndex,
     required this.controller,
+    this.readOnly = false,
   });
 
   @override
@@ -269,37 +297,41 @@ class _PdfPageWebWidgetState extends State<_PdfPageWebWidget> {
                 ),
               ],
             ),
-            child: Obx(() {
-              final pageFields = widget.controller.fields
-                  .where(
-                    (f) =>
-                        f.documentId == widget.documentId &&
-                        f.page == widget.pageIndex - 1,
-                  )
-                  .toList();
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: Image.memory(_imageBytes!, fit: BoxFit.fill),
+                ),
+                if (!widget.readOnly && widget.controller is SigningController)
+                  Obx(() {
+                    final sc = widget.controller as SigningController;
+                    final pageFields = sc.fields
+                        .where(
+                          (f) =>
+                              f.documentId == widget.documentId &&
+                              f.page == widget.pageIndex - 1,
+                        )
+                        .toList();
 
-              return Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Positioned.fill(
-                    child: Image.memory(_imageBytes!, fit: BoxFit.fill),
-                  ),
-                  ...pageFields.map(
-                    (field) => SignatureFieldGuestOverlay(
-                      field: field,
-                      pageWidth: displayW,
-                      pageHeight: displayH,
-                      fieldKey: widget.controller.fieldKeys[field.fieldId],
-                      isActive:
-                          widget.controller.activeFieldId.value ==
-                          field.fieldId,
-                      hasStarted: widget.controller.hasStarted.value,
-                      onTap: () => widget.controller.onFieldTap(field),
-                    ),
-                  ),
-                ],
-              );
-            }),
+                    return Stack(
+                      children: [
+                        ...pageFields.map(
+                          (field) => SignatureFieldGuestOverlay(
+                            field: field,
+                            pageWidth: displayW,
+                            pageHeight: displayH,
+                            fieldKey: sc.fieldKeys[field.fieldId],
+                            isActive: sc.activeFieldId.value == field.fieldId,
+                            hasStarted: sc.hasStarted.value,
+                            onTap: () => sc.onFieldTap(field),
+                          ),
+                        ),
+                      ],
+                    );
+                  }),
+              ],
+            ),
           ),
         );
       },

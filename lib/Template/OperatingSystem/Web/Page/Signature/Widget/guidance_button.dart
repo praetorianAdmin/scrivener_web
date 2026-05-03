@@ -15,6 +15,8 @@ class NavigationTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
+      // Guarantee GetX tracking
+      final int _ = controller.fields.length;
       final bool hasFields = controller.fields.isNotEmpty;
       final bool allDone =
           hasFields && controller.fields.every((f) => f.value != null);
@@ -34,7 +36,6 @@ class NavigationTab extends StatelessWidget {
         if (activeField != null) {
           label = switch (activeField.type) {
             SignatureFieldType.signature => 'Sign',
-            SignatureFieldType.initials => 'Initial',
             SignatureFieldType.textbox => 'Text',
           };
         } else {

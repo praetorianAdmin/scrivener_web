@@ -35,7 +35,4 @@ class AppColors {
   static const Color warningSurface = Color(0xFFFAEEDA);
   static const Color info = Color(0xFF5E788D); // scale-500
   static const Color infoSurface = Color(0xFFECF1F7); // scale-50
-
-  static const Color pdfColor = Color(0xFFE24B4A);
-  static const Color pdfSurface = Color(0x1AE24B4A);
 }

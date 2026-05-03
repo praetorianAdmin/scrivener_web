@@ -4,7 +4,6 @@ import '../../../../../../Utils/Constant/enum.dart';
 
 class SignaturePreviewFrame extends StatelessWidget {
   final String name;
-  final String initials;
   final String font;
   final SignatureFieldType fieldType;
   final GlobalKey? captureKey;
@@ -12,7 +11,6 @@ class SignaturePreviewFrame extends StatelessWidget {
   const SignaturePreviewFrame({
     super.key,
     required this.name,
-    required this.initials,
     required this.font,
     required this.fieldType,
     this.captureKey,
@@ -116,6 +114,12 @@ class SignaturePreviewFrame extends StatelessWidget {
   }
 
   Widget _buildInitialsOnly(BuildContext context) {
+    final initials = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .map((part) => part[0].toUpperCase())
+        .join();
     final displayInitials = initials.isEmpty ? 'DS' : initials;
 
     return IntrinsicHeight(
@@ -151,7 +155,7 @@ class SignaturePreviewFrame extends StatelessWidget {
                     fontSize: 9.sp,
                   ),
                 ),
-                fieldType == SignatureFieldType.initials && captureKey != null
+                fieldType == SignatureFieldType.signature && captureKey != null
                     ? RepaintBoundary(
                         key: captureKey,
                         child: Text(

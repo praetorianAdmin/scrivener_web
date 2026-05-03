@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui';
 import 'package:flutter/material.dart';
@@ -14,14 +15,12 @@ import 'AdoptAndSign/upload_signature_tab.dart';
 
 class AdoptAndSignModal extends StatefulWidget {
   final String initialName;
-  final String initialInitials;
   final SignatureFieldType fieldType;
-  final Function(Uint8List? signature, String name, String initials) onAdopt;
+  final Function(Uint8List? signature, String name) onAdopt;
 
   const AdoptAndSignModal({
     super.key,
     required this.initialName,
-    required this.initialInitials,
     required this.fieldType,
     required this.onAdopt,
   });
@@ -34,7 +33,6 @@ class _AdoptAndSignModalState extends State<AdoptAndSignModal>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   late TextEditingController _nameController;
-  late TextEditingController _initialsController;
   late SignatureController _signatureController;
   final GlobalKey _previewKey = GlobalKey();
   bool _showStyles = false;
@@ -46,9 +44,8 @@ class _AdoptAndSignModalState extends State<AdoptAndSignModal>
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _nameController = TextEditingController(text: widget.initialName);
-    _initialsController = TextEditingController(text: widget.initialInitials);
     _signatureController = SignatureController(
-      penStrokeWidth: 3,
+      penStrokeWidth: 1.5,
       penColor: Colors.black,
       exportBackgroundColor: Colors.transparent,
     );
@@ -58,7 +55,6 @@ class _AdoptAndSignModalState extends State<AdoptAndSignModal>
   void dispose() {
     _tabController.dispose();
     _nameController.dispose();
-    _initialsController.dispose();
     _signatureController.dispose();
     super.dispose();
   }
@@ -104,7 +100,7 @@ class _AdoptAndSignModalState extends State<AdoptAndSignModal>
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(
-                                flex: 3,
+                                flex: 1,
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -113,21 +109,6 @@ class _AdoptAndSignModalState extends State<AdoptAndSignModal>
                                     _buildTextField(
                                       controller: _nameController,
                                       hintText: 'Full Name',
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              SizedBox(width: 16.w),
-                              Expanded(
-                                flex: 1,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    _buildFieldLabel('Initials'),
-                                    SizedBox(height: 6.h),
-                                    _buildTextField(
-                                      controller: _initialsController,
-                                      hintText: 'Initials',
                                     ),
                                   ],
                                 ),
@@ -157,7 +138,7 @@ class _AdoptAndSignModalState extends State<AdoptAndSignModal>
                           ),
                           SizedBox(height: 16.h),
                           Text(
-                            'By selecting Adopt and Sign, I agree that the signature and initials will be the electronic representation of my signature and initials for all purposes when I (or my agent) use them on documents, including legally binding contracts.',
+                            'By selecting Adopt and Sign, I agree that the signature will be the electronic representation of my signature for all purposes when I (or my agent) use it on documents, including legally binding contracts.',
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
                                   color: AppColors.textSecondary,
@@ -170,37 +151,29 @@ class _AdoptAndSignModalState extends State<AdoptAndSignModal>
                               ValueListenableBuilder<TextEditingValue>(
                                 valueListenable: _nameController,
                                 builder: (context, nameVal, _) {
-                                  return ValueListenableBuilder<
-                                    TextEditingValue
-                                  >(
-                                    valueListenable: _initialsController,
-                                    builder: (context, initialsVal, _) {
-                                      final bool isEnabled =
-                                          nameVal.text.isNotEmpty &&
-                                          initialsVal.text.isNotEmpty;
-                                      return ElevatedButton(
-                                        onPressed: isEnabled ? _handleAdopt : null,
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: AppColors.primary,
-                                          padding: EdgeInsets.symmetric(
-                                            horizontal: 24.w,
-                                            vertical: 16.h,
-                                          ),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              4.r,
-                                            ),
-                                          ),
+                                  final bool isEnabled =
+                                      nameVal.text.isNotEmpty;
+                                  return ElevatedButton(
+                                    onPressed: isEnabled ? _handleAdopt : null,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: AppColors.primary,
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 24.w,
+                                        vertical: 16.h,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(
+                                          4.r,
                                         ),
-                                        child: Text(
-                                          'Adopt and Sign',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .labelLarge
-                                              ?.copyWith(color: Colors.white),
-                                        ),
-                                      );
-                                    },
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'Adopt and Sign',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelLarge
+                                          ?.copyWith(color: Colors.white),
+                                    ),
                                   );
                                 },
                               ),
@@ -399,17 +372,11 @@ class _AdoptAndSignModalState extends State<AdoptAndSignModal>
           child: ValueListenableBuilder<TextEditingValue>(
             valueListenable: _nameController,
             builder: (context, nameValue, child) {
-              return ValueListenableBuilder<TextEditingValue>(
-                valueListenable: _initialsController,
-                builder: (context, initialValue, child) {
-                  return SignaturePreviewFrame(
-                    name: nameValue.text,
-                    initials: initialValue.text,
-                    font: _selectedFont,
-                    fieldType: widget.fieldType,
-                    captureKey: _previewKey,
-                  );
-                },
+              return SignaturePreviewFrame(
+                name: nameValue.text,
+                font: _selectedFont,
+                fieldType: widget.fieldType,
+                captureKey: _previewKey,
               );
             },
           ),
@@ -454,7 +421,6 @@ class _AdoptAndSignModalState extends State<AdoptAndSignModal>
                   ),
                   child: SignaturePreviewFrame(
                     name: _nameController.text,
-                    initials: _initialsController.text,
                     font: mockFonts[index],
                     fieldType: widget.fieldType,
                   ),
@@ -465,6 +431,88 @@ class _AdoptAndSignModalState extends State<AdoptAndSignModal>
         ),
       ],
     );
+  }
+
+  String _pointsToSvgPath(List<Point> points) {
+    if (points.isEmpty) return '';
+
+    double minX = double.infinity;
+    double minY = double.infinity;
+    double maxX = double.negativeInfinity;
+    double maxY = double.negativeInfinity;
+
+    for (var point in points) {
+      if (point.offset.dx < minX) minX = point.offset.dx;
+      if (point.offset.dy < minY) minY = point.offset.dy;
+      if (point.offset.dx > maxX) maxX = point.offset.dx;
+      if (point.offset.dy > maxY) maxY = point.offset.dy;
+    }
+
+    final width = maxX - minX;
+    final height = maxY - minY;
+    final maxDim = width > height ? width : height;
+    final scale = maxDim == 0 ? 1.0 : 1000 / maxDim;
+    final normalizedHeight = height * scale;
+    // Convert points to normalized coordinates first to avoid recalculating
+    final List<Offset> normPoints = points.map((p) {
+      final nx = (p.offset.dx - minX) * scale;
+      final ny = normalizedHeight - (p.offset.dy - minY) * scale;
+      return Offset(nx, ny);
+    }).toList();
+
+    final buffer = StringBuffer();
+    
+    // Group into strokes
+    List<List<Offset>> strokes = [];
+    List<Offset> currentStroke = [];
+
+    for (var i = 0; i < points.length; i++) {
+      if (i == 0 || points[i].type == PointType.tap) {
+        if (currentStroke.isNotEmpty) {
+          strokes.add(currentStroke);
+        }
+        currentStroke = [normPoints[i]];
+      } else {
+        currentStroke.add(normPoints[i]);
+      }
+    }
+    if (currentStroke.isNotEmpty) {
+      strokes.add(currentStroke);
+    }
+
+    // Generate smooth SVG paths
+    for (var stroke in strokes) {
+      if (stroke.isEmpty) continue;
+      
+      final start = stroke[0];
+      buffer.write('M ${start.dx.toStringAsFixed(2)} ${start.dy.toStringAsFixed(2)} ');
+      
+      if (stroke.length == 1) {
+        buffer.write('L ${start.dx.toStringAsFixed(2)} ${start.dy.toStringAsFixed(2)} ');
+        continue;
+      }
+      if (stroke.length == 2) {
+        final end = stroke[1];
+        buffer.write('L ${end.dx.toStringAsFixed(2)} ${end.dy.toStringAsFixed(2)} ');
+        continue;
+      }
+
+      for (int j = 1; j < stroke.length - 1; j++) {
+        final cx = stroke[j].dx;
+        final cy = stroke[j].dy;
+        final nx = stroke[j + 1].dx;
+        final ny = stroke[j + 1].dy;
+        final midX = (cx + nx) / 2;
+        final midY = (cy + ny) / 2;
+        
+        buffer.write('Q ${cx.toStringAsFixed(2)} ${cy.toStringAsFixed(2)} ${midX.toStringAsFixed(2)} ${midY.toStringAsFixed(2)} ');
+      }
+      
+      final last = stroke.last;
+      buffer.write('L ${last.dx.toStringAsFixed(2)} ${last.dy.toStringAsFixed(2)} ');
+    }
+
+    return buffer.toString().trim();
   }
 
   Future<void> _handleAdopt() async {
@@ -485,19 +533,18 @@ class _AdoptAndSignModalState extends State<AdoptAndSignModal>
         debugPrint('Error capturing style signature: $e');
       }
     } else if (_tabController.index == 1) {
-      // 2. DRAW: Get bytes from controller
+      // 2. DRAW: Get path data from controller
       if (_signatureController.isNotEmpty) {
-        signatureBytes = await _signatureController.toPngBytes();
+        final pathData = _pointsToSvgPath(_signatureController.points);
+        // Default black since web Draw tab uses black
+        final colorHex = Colors.black.value.toRadixString(16).padLeft(8, '0');
+        signatureBytes = Uint8List.fromList(utf8.encode('[PATH]C:$colorHex:$pathData'));
       }
     } else {
       // 3. UPLOAD: Use the bytes provided by UploadSignatureTab
       signatureBytes = _uploadedBytes;
     }
 
-    widget.onAdopt(
-      signatureBytes,
-      _nameController.text,
-      _initialsController.text,
-    );
+    widget.onAdopt(signatureBytes, _nameController.text);
   }
 }

@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../../../Utils/Constant/colors.dart';
-import '../Controller/signing_controller.dart';
+import '../Controller/base_web_document_controller.dart';
 import 'sidebar_popovers.dart';
 
 class SigningSidebar extends StatelessWidget {
-  final SigningController controller;
+  final BaseWebDocumentController controller;
 
   const SigningSidebar({super.key, required this.controller});
 
@@ -73,7 +73,7 @@ class SigningSidebar extends StatelessWidget {
 }
 
 class MobileBottomBar extends StatelessWidget {
-  final SigningController controller;
+  final BaseWebDocumentController controller;
 
   const MobileBottomBar({super.key, required this.controller});
 

@@ -1,0 +1,14 @@
+[
+    {
+        "relation": [
+            "delegate_permission/common.handle_all_urls"
+        ],
+        "target": {
+            "namespace": "android_app",
+            "package_name": "com.example.document_management_system",
+            "sha256_cert_fingerprints": [
+                "06:72:97:01:82:FE:92:C4:35:C2:30:52:50:27:AD:52:07:5C:35:52:73:E9:53:4B:8A:3B:C2:05:27:70:A4:47"
+            ]
+        }
+    }
+]

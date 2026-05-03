@@ -17,6 +17,7 @@ class SigningView extends GetView<SigningController> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SigningHeader(controller: controller),
           Expanded(

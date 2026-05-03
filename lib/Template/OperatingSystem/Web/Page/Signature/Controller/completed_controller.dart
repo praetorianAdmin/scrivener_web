@@ -5,16 +5,12 @@ import 'package:get/get.dart';
 import 'package:pdfx/pdfx.dart';
 import '../Provider/document_provider.dart';
 import '../../../../../Utils/Constant/app_config.dart';
+import 'base_web_document_controller.dart';
 
-class CompletedController extends GetxController {
-  final RxBool isLoading = true.obs;
-  final RxString error = ''.obs;
+class CompletedController extends BaseWebDocumentController {
   final RxnString requestId = RxnString();
-  final RxnString documentName = RxnString();
 
   late DocumentProvider _documentProvider;
-  PdfDocument? pdfDocument;
-  PdfController? pdfController;
 
   @override
   void onInit() {
@@ -30,8 +26,14 @@ class CompletedController extends GetxController {
 
   @override
   void onClose() {
-    pdfDocument?.close();
-    pdfController?.dispose();
+    for (var doc in pdfDocuments) {
+      doc.close();
+    }
+    for (var ctrl in pdfControllers) {
+      ctrl.dispose();
+    }
+    scrollController.dispose();
+    transformationController.dispose();
     super.onClose();
   }
 
@@ -57,8 +59,12 @@ class CompletedController extends GetxController {
       );
 
       // 3. Initialize PDF Controller
-      pdfController = PdfController(document: PdfDocument.openData(bytes));
-      pdfDocument = await pdfController!.document;
+      pdfDocuments.clear();
+      pdfControllers.clear();
+
+      final ctrl = PdfController(document: PdfDocument.openData(bytes));
+      pdfControllers.add(ctrl);
+      pdfDocuments.add(await ctrl.document);
 
       isLoading.value = false;
     } catch (e) {

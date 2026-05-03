@@ -1,4 +1,4 @@
-enum SignatureFieldType { signature, initials, textbox }
+enum SignatureFieldType { signature, textbox }
 
 enum SignerRole { needsToSign, receivesACopy }
 

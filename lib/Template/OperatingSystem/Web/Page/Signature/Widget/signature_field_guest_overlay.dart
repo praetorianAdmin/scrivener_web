@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -6,6 +7,7 @@ import '../Controller/signing_controller.dart';
 import '../../../../../Utils/Constant/colors.dart';
 import '../../../../../Utils/Constant/enum.dart';
 import 'field_action_popover.dart';
+import 'vector_signature_view.dart';
 
 class SignatureFieldGuestOverlay extends StatefulWidget {
   final SignatureFieldModel field;
@@ -47,6 +49,7 @@ class _SignatureFieldGuestOverlayState
   double get _scale => (widget.pageWidth / 600.0).clamp(0.5, 1.2);
 
   // Max rendered field sizes in pixels — prevents fields from ballooning on large screens
+  static const double _maxSigW = 120.0;
   static const double _maxFieldW = 50.0;
   static const double _maxFieldH = 50.0;
   static const double _maxRectW = 100.0;
@@ -58,10 +61,15 @@ class _SignatureFieldGuestOverlayState
 
     final bool isRect = widget.field.type == SignatureFieldType.textbox;
 
+    final bool isSignature = widget.field.type == SignatureFieldType.signature;
+    final double maxWidth = isSignature
+        ? _maxSigW
+        : (isRect ? _maxRectW : _maxFieldW);
+
     // Compute rendered size: normalized value * page dimension, clamped to a max
     final double renderWidth = (widget.field.width * widget.pageWidth).clamp(
       20.0,
-      isRect ? _maxRectW : _maxFieldW,
+      maxWidth,
     );
     final double renderHeight = (widget.field.height * widget.pageHeight).clamp(
       20.0,
@@ -165,12 +173,32 @@ class _SignatureFieldGuestOverlayState
     if (widget.field.value != null) {
       switch (widget.field.type) {
         case SignatureFieldType.signature:
-        case SignatureFieldType.initials:
           if (widget.field.value is Uint8List) {
+            final bytes = widget.field.value as Uint8List;
+            final str = utf8.decode(bytes, allowMalformed: true);
+            if (str.startsWith('[PATH]')) {
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  return OverflowBox(
+                    maxWidth: constraints.maxWidth * 2.5,
+                    maxHeight: constraints.maxHeight * 2.5,
+                    child: SizedBox(
+                      width: constraints.maxWidth * 2.5,
+                      height: constraints.maxHeight * 2.5,
+                      child: VectorSignatureView(
+                        pathData: str.substring('[PATH]'.length),
+                        padding: EdgeInsets.zero,
+                        strokeWidth: 1.5,
+                      ),
+                    ),
+                  );
+                },
+              );
+            }
             return Transform.scale(
               scale: 1.8,
               child: Image.memory(
-                widget.field.value as Uint8List,
+                bytes,
                 fit: BoxFit.contain,
               ),
             );
@@ -203,7 +231,6 @@ class _SignatureFieldGuestOverlayState
     // Default "Unsigned/Empty" state: Matches mobile "placement" design
     switch (widget.field.type) {
       case SignatureFieldType.signature:
-      case SignatureFieldType.initials:
         return Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -215,9 +242,7 @@ class _SignatureFieldGuestOverlayState
             if (scale > 0.4) ...[
               SizedBox(height: 1 * scale),
               Text(
-                widget.field.type == SignatureFieldType.signature
-                    ? 'Sign'
-                    : 'Initial',
+                'Sign',
                 style: TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w400,

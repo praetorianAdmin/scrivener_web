@@ -89,6 +89,7 @@ class SignatureRequestModel {
   final String documentUrl;
   final List<SignerModel> signers;
   final SignatureRequestStatus status;
+  final bool signingOrderEnabled;
   final String? targetSignerEmail;
 
   SignatureRequestModel({
@@ -98,19 +99,23 @@ class SignatureRequestModel {
     required this.documentUrl,
     required this.signers,
     this.status = SignatureRequestStatus.pending,
+    this.signingOrderEnabled = false,
     this.targetSignerEmail,
   });
 
   factory SignatureRequestModel.fromMap(Map<String, dynamic> data, String id) {
-    final List<SigningDocumentModel> docs = (data['documents'] as List<dynamic>? ?? [])
-        .map((d) => SigningDocumentModel.fromMap(d as Map<String, dynamic>))
-        .toList();
+    final List<SigningDocumentModel> docs =
+        (data['documents'] as List<dynamic>? ?? [])
+            .map((d) => SigningDocumentModel.fromMap(d as Map<String, dynamic>))
+            .toList();
 
     return SignatureRequestModel(
       requestId: id,
       documents: docs,
-      documentName: data['documentName'] ?? (docs.isNotEmpty ? docs[0].documentName : ''),
-      documentUrl: data['documentUrl'] ?? (docs.isNotEmpty ? docs[0].documentUrl : ''),
+      documentName:
+          data['documentName'] ?? (docs.isNotEmpty ? docs[0].documentName : ''),
+      documentUrl:
+          data['documentUrl'] ?? (docs.isNotEmpty ? docs[0].documentUrl : ''),
       signers: (data['signers'] as List<dynamic>? ?? [])
           .map((s) => SignerModel.fromMap(s as Map<String, dynamic>))
           .toList(),
@@ -118,6 +123,7 @@ class SignatureRequestModel {
         (s) => s.name == (data['status'] ?? 'pending'),
         orElse: () => SignatureRequestStatus.pending,
       ),
+      signingOrderEnabled: data['signingOrderEnabled'] ?? false,
       targetSignerEmail: data['targetSignerEmail'],
     );
   }
